@@ -1,6 +1,6 @@
 # 板块雷达 · SectorRadar
 
-一个面向 A股、港股、美股的 Android 板块机会雷达 App，用多维评分模型实时捕捉「哪个板块可能有机会买入」。
+一个面向 A股、港股、美股的板块机会雷达 App，用多维评分模型实时捕捉「哪个板块可能有机会买入」。基于 **Kotlin Multiplatform + Compose Multiplatform**，同一套代码同时输出 Android APK 与 Windows 桌面程序。
 
 ## 功能
 
@@ -21,25 +21,30 @@
 
 ```
 sector-radar/
-├── android/
-│   ├── AndroidManifest.xml
-│   ├── assets/                 # 前端页面与配置（打包进 APK）
-│   │   ├── index.html
-│   │   ├── app.js
-│   │   └── data.js             # 三市场板块池与代表成分股
-│   ├── res/                    # 图标与字符串资源
-│   └── src/com/workbuddy/sectorradar/MainActivity.java
+├── kotlin-app/                        # Kotlin Multiplatform 双端工程（主）
+│   ├── composeApp/src/
+│   │   ├── commonMain/                # 三端共享：行情接口、评分模型、Compose 界面
+│   │   │   └── .../sectorradar/
+│   │   │       ├── RadarApi.kt        # 东方财富接口 + 多域名回退重试
+│   │   │       ├── Scoring.kt         # 五维评分模型
+│   │   │       ├── RadarViewModel.kt  # 状态、自选、预警、自动刷新
+│   │   │       ├── App.kt / Dialogs.kt / Components.kt
+│   │   │       └── Config.kt          # 板块池与代表成分股（生成）
+│   │   ├── androidMain/               # Android 入口（Activity + OkHttp 网络 + 本地存储）
+│   │   └── desktopMain/               # Windows 入口（java.net.http + 本地 JSON 存储）
+│   └── build.gradle.kts               # 双 target：androidTarget + jvm("desktop")
+├── android/                           # 早期 WebView 版（已被 kotlin-app 取代，保留作参考）
 ├── tools/
-│   ├── build-apk.sh            # 免 Gradle 编译签名脚本
-│   ├── preview_server.py       # 本地预览 + 行情代理
-│   ├── preview-server.js       # Node 版预览服务（可选）
-│   ├── verify_baskets.py       # 核实港美股代表成分股代码
-│   ├── verify-ui.js            # 无头浏览器交互验证
-│   └── make_icons.py           # 生成启动图标
+│   ├── build-kotlin.sh                # 一键构建 APK + Windows 免安装包
+│   ├── generate_kotlin_config.py      # 从板块数据生成 Kotlin 配置
+│   ├── build-apk.sh                   # WebView 版构建脚本（旧）
+│   ├── preview_server.py              # 浏览器预览 + 行情代理
+│   ├── verify_baskets.py              # 核实港美股代表成分股代码
+│   └── make_icons.py                  # 生成启动图标
 └── README.md
 ```
 
-App 为原生 WebView 容器，行情请求通过 Java `NativeBridge` 发出，绕过 WebView 跨域限制；前端资源全部内置在 `assets/`，无需额外服务器即可运行。
+共享层用 `expect/actual` 抽象平台差异：网络（Android 用 OkHttp，Windows 用 `java.net.http`）与存储（Android 用 `SharedPreferences`，Windows 用本地 JSON 文件）；评分模型、行情解析、交易时段判断与整套 Compose 界面三端复用。
 
 ## 数据来源
 
@@ -60,15 +65,30 @@ python preview_server.py
 # 浏览器打开 http://127.0.0.1:8765/
 ```
 
-### 构建 APK（Windows / Git Bash）
+### 构建双端产物（Kotlin 版，Windows / Git Bash）
 
-需要：JDK 11、Android SDK（含 platforms/android-34 与 build-tools/35.0.0）。
+需要：JDK 17+（建议 21）、Android SDK（platforms/android-34、build-tools/35.0.0）、Gradle 8.10.2。
 
 ```bash
-bash tools/build-apk.sh
+# 首次：将 gradle-8.10.2-bin.zip 解压到 build/gradle-8.10.2
+bash tools/build-kotlin.sh
 ```
 
-产物：`sector-radar.apk`。首次运行会自动生成调试签名密钥并保存在 `build/`，该目录已被 `.gitignore` 排除，请勿提交密钥。
+产物：
+- `sector-radar-native.apk` —— Android 原生 App（已签名）。
+- `SectorRadar-windows-x64.zip` —— Windows 免安装桌面程序（解压后运行 `SectorRadar.exe`）。
+
+桌面版冒烟测试（拉真实行情并校验评分）：
+
+```bash
+"kotlin-app/composeApp/build/compose/binaries/main/app/SectorRadar/SectorRadar.exe" --smoke
+```
+
+### 构建 WebView 版 APK（旧方案）
+
+```bash
+bash tools/build-apk.sh   # 产物：sector-radar.apk
+```
 
 ### 修改板块池
 
@@ -83,7 +103,8 @@ python verify_baskets.py
 
 ## 安装
 
-将 `sector-radar.apk` 传到 Android 手机，允许「安装未知来源应用」后安装。最低支持 Android 8.0（API 24）。
+- **Android**：将 `sector-radar-native.apk` 传到手机，允许「安装未知来源应用」后安装。最低支持 Android 8.0（API 24）。
+- **Windows**：解压 `SectorRadar-windows-x64.zip`，运行 `SectorRadar.exe`。
 
 ## 免责声明
 

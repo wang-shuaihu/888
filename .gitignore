@@ -1,10 +1,19 @@
 # Build outputs
 /build/
 *.apk
+*.idsig
+*.zip
+kotlin-app/**/build/
+kotlin-app/.gradle/
+kotlin-app/build/
 
 # Signing keys (never commit)
 *.jks
 *.keystore
+
+# Gradle
+.gradle/
+local.properties
 
 # Python
 __pycache__/
